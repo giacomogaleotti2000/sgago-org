@@ -12,6 +12,11 @@
   --rank-gold: #c9a227;
   --rank-silver: #9ca3af;
   --rank-bronze: #b87333;
+  /* Scoreboard / Monsters Inc style */
+  --scoreboard-header-bg: #2d2d2d;
+  --scoreboard-header-text: #e8e8e8;
+  --scoreboard-row-bg: #f5f0e8;
+  --scoreboard-separator: #22c55e;
 }
 
 @theme inline {
@@ -64,4 +69,26 @@ body {
   .card-hover:hover {
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
   }
+  :root {
+    --scoreboard-row-bg: #252019;
+    --scoreboard-header-bg: #1a1a1a;
+    --scoreboard-header-text: #e0e0e0;
+    --scoreboard-separator: #4ade80;
+  }
+}
+
+/* Scoreboard / tabellone style – chunky, retro */
+.scoreboard-header {
+  background: var(--scoreboard-header-bg);
+  color: var(--scoreboard-header-text);
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.scoreboard-row {
+  background: var(--scoreboard-row-bg);
+}
+.scoreboard-separator {
+  height: 4px;
+  background: var(--scoreboard-separator);
 }

@@ -143,8 +143,8 @@ export function parseSheetToData(csvText: string): SheetData {
       prev = c;
     }
     const total = cumulativeByDay[cumulativeByDay.length - 1] ?? 0;
-    const daysWithData = dailyCounts.filter((d) => d > 0).length;
-    const avgPerDay = daysWithData > 0 ? total / daysWithData : 0;
+    const numDays = dailyCounts.length;
+    const avgPerDay = numDays > 0 ? total / numDays : 0;
     const maxInDay = dailyCounts.length ? Math.max(...dailyCounts) : 0;
     users.push({
       name,

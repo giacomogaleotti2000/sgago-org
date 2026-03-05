@@ -55,106 +55,142 @@ export function UserCharts({ data }: { data: DailyChartPoint[] }) {
     .map(([value, days]) => ({ value, days }))
     .sort((a, b) => a.value - b.value);
 
+  const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+  const dowCounts = [0, 0, 0, 0, 0, 0, 0];
+  for (let i = 0; i < data.length; i++) {
+    const d = new Date("2026-" + data[i].date);
+    const dow = (d.getDay() + 6) % 7;
+    dowCounts[dow] += data[i].daily;
+  }
+  const dowData = WEEKDAYS.map((day, i) => ({ day, count: dowCounts[i] }));
+
+  const chartHeight = 280;
+
   return (
-    <>
-      <section>
-        <h2 className="mb-3 text-lg font-semibold text-foreground">
-          Daily count (with 7‑day moving average)
-        </h2>
-        <div className="h-56 rounded-xl border border-accent/15 bg-card p-3 sm:h-64">
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart
-              data={withMovingAvg}
-              margin={{ top: 5, right: 5, left: -10, bottom: 5 }}
-            >
-              <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" />
-              <XAxis dataKey="date" tick={{ fontSize: 10 }} stroke="var(--muted)" />
-              <YAxis tick={{ fontSize: 10 }} stroke="var(--muted)" allowDecimals={false} />
-              <Tooltip
-                contentStyle={tooltipStyle}
-                formatter={(value: number | undefined, name?: string) => {
-                  if (name === "daily") return [value ?? 0, "That day"];
-                  if (name === "ma7") return [value ?? 0, "7‑day avg"];
-                  return [value ?? 0, name ?? ""];
-                }}
-                labelFormatter={(label: unknown) => formatDate("2026-" + String(label ?? ""))}
-              />
-              <Bar dataKey="daily" fill="var(--chart-fill)" radius={[4, 4, 0, 0]} name="daily" />
-              <Line
-                type="monotone"
-                dataKey="ma7"
-                stroke="var(--accent-light)"
-                strokeWidth={2}
-                dot={false}
-                name="ma7"
-              />
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
-      </section>
-
-      <section>
-        <h2 className="mb-3 text-lg font-semibold text-foreground">
-          Cumulative over time
-        </h2>
-        <div className="h-56 rounded-xl border border-accent/15 bg-card p-3 sm:h-64">
-          <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={data} margin={{ top: 5, right: 5, left: -10, bottom: 5 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" />
-              <XAxis dataKey="date" tick={{ fontSize: 10 }} stroke="var(--muted)" />
-              <YAxis tick={{ fontSize: 10 }} stroke="var(--muted)" allowDecimals={false} />
-              <Tooltip
-                contentStyle={tooltipStyle}
-                labelFormatter={(label: unknown) => formatDate("2026-" + String(label ?? ""))}
-              />
-              <Line
-                type="monotone"
-                dataKey="cumulative"
-                stroke="var(--accent-light)"
-                strokeWidth={2}
-                dot={{ r: 2 }}
-                name="Cumulative"
-              />
-            </LineChart>
-          </ResponsiveContainer>
-        </div>
-      </section>
-
-      {histogram.length > 0 && (
-        <section>
-          <h2 className="mb-3 text-lg font-semibold text-foreground">
-            Daily distribution (histogram)
-          </h2>
-          <div className="h-56 rounded-xl border border-accent/15 bg-card p-3 sm:h-64">
+    <div className="space-y-8">
+      {/* Daily + Cumulative side by side on large screens */}
+      <div className="grid gap-6 lg:grid-cols-2">
+        <div className="rounded-xl border border-accent/15 bg-card p-4 shadow-sm">
+          <h3 className="mb-3 text-base font-semibold text-foreground">
+            Daily count (7‑day avg)
+          </h3>
+          <div className="h-56 sm:h-64" style={{ minHeight: chartHeight }}>
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={histogram} margin={{ top: 5, right: 5, left: -10, bottom: 5 }}>
+              <BarChart
+                data={withMovingAvg}
+                margin={{ top: 5, right: 5, left: -10, bottom: 5 }}
+              >
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" />
-                <XAxis
-                  dataKey="value"
-                  tick={{ fontSize: 10 }}
-                  stroke="var(--muted)"
-                  label={{ value: "Daily count", position: "insideBottom", offset: -4 }}
-                />
-                <YAxis
-                  tick={{ fontSize: 10 }}
-                  stroke="var(--muted)"
-                  allowDecimals={false}
-                  label={{ value: "Days", angle: -90, position: "insideLeft" }}
-                />
+                <XAxis dataKey="date" tick={{ fontSize: 10 }} stroke="var(--muted)" />
+                <YAxis tick={{ fontSize: 10 }} stroke="var(--muted)" allowDecimals={false} />
                 <Tooltip
                   contentStyle={tooltipStyle}
-                  formatter={(value: number | undefined, name?: string) => [
-                    value ?? 0,
-                    name === "days" ? "Days" : name ?? "",
-                  ]}
-                  labelFormatter={(label: unknown) => `Count: ${String(label ?? "")}`}
+                  formatter={(value: number | undefined, name?: string) => {
+                    if (name === "daily") return [value ?? 0, "That day"];
+                    if (name === "ma7") return [value ?? 0, "7‑day avg"];
+                    return [value ?? 0, name ?? ""];
+                  }}
+                  labelFormatter={(label: unknown) => formatDate("2026-" + String(label ?? ""))}
                 />
-                <Bar dataKey="days" fill="var(--chart-fill)" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="daily" fill="var(--chart-fill)" radius={[4, 4, 0, 0]} name="daily" />
+                <Line
+                  type="monotone"
+                  dataKey="ma7"
+                  stroke="var(--accent-light)"
+                  strokeWidth={2}
+                  dot={false}
+                  name="ma7"
+                />
               </BarChart>
             </ResponsiveContainer>
           </div>
-        </section>
-      )}
-    </>
+        </div>
+
+        <div className="rounded-xl border border-accent/15 bg-card p-4 shadow-sm">
+          <h3 className="mb-3 text-base font-semibold text-foreground">
+            Cumulative over time
+          </h3>
+          <div className="h-56 sm:h-64" style={{ minHeight: chartHeight }}>
+            <ResponsiveContainer width="100%" height="100%">
+              <LineChart data={data} margin={{ top: 5, right: 5, left: -10, bottom: 5 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" />
+                <XAxis dataKey="date" tick={{ fontSize: 10 }} stroke="var(--muted)" />
+                <YAxis tick={{ fontSize: 10 }} stroke="var(--muted)" allowDecimals={false} />
+                <Tooltip
+                  contentStyle={tooltipStyle}
+                  labelFormatter={(label: unknown) => formatDate("2026-" + String(label ?? ""))}
+                />
+                <Line
+                  type="monotone"
+                  dataKey="cumulative"
+                  stroke="var(--accent-light)"
+                  strokeWidth={2}
+                  dot={{ r: 2 }}
+                  name="Cumulative"
+                />
+              </LineChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+      </div>
+
+      {/* Day of week + Histogram side by side (one spans full width if the other is missing) */}
+      <div className="grid gap-6 lg:grid-cols-2">
+        {dowData.some((d) => d.count > 0) && (
+          <div className={`rounded-xl border border-accent/15 bg-card p-4 shadow-sm ${histogram.length === 0 ? "lg:col-span-2" : ""}`}>
+            <h3 className="mb-3 text-base font-semibold text-foreground">
+              By day of week
+            </h3>
+            <div className="h-56 sm:h-64" style={{ minHeight: chartHeight }}>
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={dowData} margin={{ top: 5, right: 5, left: -10, bottom: 5 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" />
+                  <XAxis dataKey="day" tick={{ fontSize: 10 }} stroke="var(--muted)" />
+                  <YAxis tick={{ fontSize: 10 }} stroke="var(--muted)" allowDecimals={false} />
+                  <Tooltip contentStyle={tooltipStyle} />
+                  <Bar dataKey="count" fill="var(--chart-fill)" radius={[4, 4, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+        )}
+
+        {histogram.length > 0 && (
+          <div className={`rounded-xl border border-accent/15 bg-card p-4 shadow-sm ${!dowData.some((d) => d.count > 0) ? "lg:col-span-2" : ""}`}>
+            <h3 className="mb-3 text-base font-semibold text-foreground">
+              Daily distribution
+            </h3>
+            <div className="h-56 sm:h-64" style={{ minHeight: chartHeight }}>
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={histogram} margin={{ top: 5, right: 5, left: -10, bottom: 5 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" />
+                  <XAxis
+                    dataKey="value"
+                    tick={{ fontSize: 10 }}
+                    stroke="var(--muted)"
+                    label={{ value: "Daily count", position: "insideBottom", offset: -4 }}
+                  />
+                  <YAxis
+                    tick={{ fontSize: 10 }}
+                    stroke="var(--muted)"
+                    allowDecimals={false}
+                    label={{ value: "Days", angle: -90, position: "insideLeft" }}
+                  />
+                  <Tooltip
+                    contentStyle={tooltipStyle}
+                    formatter={(value: number | undefined, name?: string) => [
+                      value ?? 0,
+                      name === "days" ? "Days" : name ?? "",
+                    ]}
+                    labelFormatter={(label: unknown) => `Count: ${String(label ?? "")}`}
+                  />
+                  <Bar dataKey="days" fill="var(--chart-fill)" radius={[4, 4, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
   );
 }

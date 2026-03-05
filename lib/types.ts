@@ -9,7 +9,7 @@ export interface UserStats {
   dates: string[];
   /** Total over all time. */
   total: number;
-  /** Average per day (only days with data). */
+  /** Average per day over all days in the sheet (total / number of rows); includes zeros. */
   avgPerDay: number;
   /** Best (max) single day. */
   maxInDay: number;
