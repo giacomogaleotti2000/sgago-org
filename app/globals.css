@@ -77,6 +77,14 @@ body {
   }
 }
 
+/* Streak hero cards */
+.streak-card-current {
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 8%, var(--card)), var(--card));
+}
+.streak-card-best {
+  background: linear-gradient(135deg, color-mix(in srgb, var(--rank-gold) 10%, var(--card)), var(--card));
+}
+
 /* Scoreboard / tabellone style – chunky, retro */
 .scoreboard-header {
   background: var(--scoreboard-header-bg);

@@ -1,11 +1,13 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import {
   Area,
   AreaChart,
   CartesianGrid,
   Legend,
+  ReferenceArea,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -14,9 +16,9 @@ import {
 import type { SheetData } from "@/lib/types";
 
 const RACE_COLORS = [
-  "#c9a227", // gold
-  "#9ca3af", // silver
-  "#b87333", // bronze
+  "#c9a227",
+  "#9ca3af",
+  "#b87333",
   "#8b5a2b",
   "#22c55e",
   "#4ade80",
@@ -39,7 +41,7 @@ export function OngoingLeaderboardChart({ data }: { data: SheetData }) {
   const sorted = [...data.users].sort((a, b) => b.total - a.total);
   const names = sorted.map((u) => u.name);
 
-  const chartData = data.dates.map((date, i) => {
+  const fullChartData = data.dates.map((date, i) => {
     const point: Record<string, string | number> = {
       date: date.slice(5),
       fullDate: date,
@@ -50,7 +52,58 @@ export function OngoingLeaderboardChart({ data }: { data: SheetData }) {
     return point;
   });
 
-  if (chartData.length === 0) return null;
+  // Zoom state
+  const [refAreaLeft, setRefAreaLeft] = useState<string>("");
+  const [refAreaRight, setRefAreaRight] = useState<string>("");
+  const [isSelecting, setIsSelecting] = useState(false);
+  const [zoomedLeft, setZoomedLeft] = useState<string>("");
+  const [zoomedRight, setZoomedRight] = useState<string>("");
+
+  const isZoomed = Boolean(zoomedLeft && zoomedRight);
+
+  const chartData = isZoomed
+    ? fullChartData.filter(
+        (d) =>
+          (d.date as string) >= zoomedLeft && (d.date as string) <= zoomedRight,
+      )
+    : fullChartData;
+
+  function handleMouseDown(e: { activeLabel?: string | number } | null) {
+    const label = String(e?.activeLabel ?? "");
+    if (!label) return;
+    setRefAreaLeft(label);
+    setIsSelecting(true);
+  }
+
+  function handleMouseMove(e: { activeLabel?: string | number } | null) {
+    if (!isSelecting) return;
+    const label = String(e?.activeLabel ?? "");
+    if (label) setRefAreaRight(label);
+  }
+
+  function handleMouseUp() {
+    if (!isSelecting) return;
+    setIsSelecting(false);
+    if (refAreaLeft && refAreaRight && refAreaLeft !== refAreaRight) {
+      const [left, right] = refAreaLeft < refAreaRight
+        ? [refAreaLeft, refAreaRight]
+        : [refAreaRight, refAreaLeft];
+      setZoomedLeft(left);
+      setZoomedRight(right);
+    }
+    setRefAreaLeft("");
+    setRefAreaRight("");
+  }
+
+  function resetZoom() {
+    setZoomedLeft("");
+    setZoomedRight("");
+    setRefAreaLeft("");
+    setRefAreaRight("");
+    setIsSelecting(false);
+  }
+
+  if (fullChartData.length === 0) return null;
 
   return (
     <div className="min-h-screen pb-24">
@@ -59,7 +112,7 @@ export function OngoingLeaderboardChart({ data }: { data: SheetData }) {
           href="/"
           className="inline-flex items-center gap-1.5 text-sm font-medium text-muted hover:text-accent"
         >
-          ← Back to scoreboard
+          ← Back to group
         </Link>
         <h1 className="mt-3 text-2xl font-bold tracking-tight text-accent sm:text-3xl">
           🏆 The Great Shit Race
@@ -71,11 +124,36 @@ export function OngoingLeaderboardChart({ data }: { data: SheetData }) {
 
       <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
         <div className="overflow-hidden rounded-2xl border-2 border-accent/20 bg-card p-4 shadow-xl sm:p-6">
-          <div className="h-[420px] w-full sm:h-[500px]">
+
+          {/* Zoom controls */}
+          <div className="mb-4 flex items-center justify-between gap-3">
+            <p className="text-xs text-muted">
+              {isZoomed
+                ? `Showing ${zoomedLeft} → ${zoomedRight}`
+                : "Click and drag on the chart to zoom into a date range"}
+            </p>
+            {isZoomed && (
+              <button
+                onClick={resetZoom}
+                className="rounded-lg border border-accent/25 bg-background px-3 py-1 text-xs font-semibold text-accent transition hover:bg-accent/10"
+              >
+                ↺ Reset zoom
+              </button>
+            )}
+          </div>
+
+          <div
+            className="h-[420px] w-full select-none sm:h-[500px]"
+            style={{ cursor: isSelecting ? "crosshair" : "default" }}
+          >
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart
                 data={chartData}
                 margin={{ top: 12, right: 12, left: -8, bottom: 8 }}
+                onMouseDown={handleMouseDown}
+                onMouseMove={handleMouseMove}
+                onMouseUp={handleMouseUp}
+                onMouseLeave={handleMouseUp}
               >
                 <defs>
                   {names.map((name, i) => (
@@ -90,7 +168,7 @@ export function OngoingLeaderboardChart({ data }: { data: SheetData }) {
                       <stop
                         offset="0%"
                         stopColor={RACE_COLORS[i % RACE_COLORS.length]}
-                        stopOpacity={0.4}
+                        stopOpacity={0.35}
                       />
                       <stop
                         offset="100%"
@@ -110,40 +188,36 @@ export function OngoingLeaderboardChart({ data }: { data: SheetData }) {
                   tick={{ fontSize: 11 }}
                   stroke="var(--muted)"
                   interval="preserveStartEnd"
+                  tickLine={false}
+                  axisLine={false}
                 />
                 <YAxis
                   tick={{ fontSize: 11 }}
                   stroke="var(--muted)"
                   allowDecimals={false}
                   width={32}
+                  tickLine={false}
+                  axisLine={false}
                 />
                 <Tooltip
                   contentStyle={tooltipStyle}
-                  labelFormatter={(label: unknown) => `📅 ${String(label ?? "")}`}
-                  formatter={(value: number | undefined) => [value ?? 0, ""]}
-                  itemStyle={{ paddingLeft: 4 }}
                   content={({ active, payload, label }) => {
                     if (!active || !payload?.length || !label) return null;
                     const sortedPayload = [...payload].sort(
-                      (a, b) => (b.value as number) - (a.value as number)
+                      (a, b) => (b.value as number) - (a.value as number),
                     );
                     return (
                       <div className="rounded-lg border border-accent/20 bg-card p-3 shadow-lg">
-                        <p className="mb-2 text-xs font-semibold text-muted">
-                          📅 {label}
-                        </p>
+                        <p className="mb-2 text-xs font-semibold text-muted">📅 {label}</p>
                         <ul className="space-y-1">
                           {sortedPayload.map((entry, i) => (
                             <li
-                              key={entry.dataKey}
+                              key={entry.dataKey as string}
                               className="flex items-center justify-between gap-4 text-sm"
                             >
                               <span
-                                className="flex items-center gap-2"
-                                style={{
-                                  color: entry.color,
-                                  fontWeight: 600,
-                                }}
+                                className="flex items-center gap-2 font-semibold"
+                                style={{ color: entry.color }}
                               >
                                 {i === 0 && "👑 "}
                                 {entry.name}
@@ -168,11 +242,26 @@ export function OngoingLeaderboardChart({ data }: { data: SheetData }) {
                     strokeWidth={2.5}
                     fill={`url(#grad-${i})`}
                     activeDot={{ r: 5 }}
-                    isAnimationActive
-                    animationDuration={800}
+                    isAnimationActive={!isZoomed}
+                    animationDuration={600}
                     animationEasing="ease-out"
+                    dot={false}
                   />
                 ))}
+
+                {/* Zoom selection overlay */}
+                {isSelecting && refAreaLeft && refAreaRight && (
+                  <ReferenceArea
+                    x1={refAreaLeft < refAreaRight ? refAreaLeft : refAreaRight}
+                    x2={refAreaLeft < refAreaRight ? refAreaRight : refAreaLeft}
+                    fill="var(--accent)"
+                    fillOpacity={0.12}
+                    stroke="var(--accent)"
+                    strokeOpacity={0.4}
+                    strokeWidth={1}
+                  />
+                )}
+
                 <Legend
                   wrapperStyle={{ paddingTop: 12 }}
                   formatter={(value, entry) => (
@@ -191,8 +280,9 @@ export function OngoingLeaderboardChart({ data }: { data: SheetData }) {
               </AreaChart>
             </ResponsiveContainer>
           </div>
+
           <p className="mt-3 text-center text-xs text-muted">
-            Drag the chart to pan · Scroll to zoom (if we add it) · For now just admire the race 🚽
+            {isZoomed ? "Zoomed view · use Reset zoom to go back 🔍" : "Click and drag to zoom · 🚽"}
           </p>
         </div>
       </main>

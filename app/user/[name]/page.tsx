@@ -6,14 +6,6 @@ import { slugToName } from "@/lib/slug";
 import { longestStreak, currentStreak } from "@/lib/streaks";
 import { UserCharts } from "@/app/components/UserCharts";
 
-/** Median of values > 0. */
-function medianActive(dailyCounts: number[]): number | null {
-  const active = dailyCounts.filter((c) => c > 0).sort((a, b) => a - b);
-  if (active.length === 0) return null;
-  const mid = Math.floor(active.length / 2);
-  return active.length % 2 === 1 ? active[mid]! : (active[mid - 1]! + active[mid]!) / 2;
-}
-
 /** Best 7-day sliding window sum and end index. */
 function best7Day(dailyCounts: number[]): { sum: number; endIdx: number } {
   let bestSum = 0;
@@ -29,17 +21,12 @@ function best7Day(dailyCounts: number[]): { sum: number; endIdx: number } {
   return { sum: bestSum, endIdx: bestEnd };
 }
 
-/** First and last date (ISO slice MM-DD) with count > 0. */
-function firstLastActive(dates: string[], dailyCounts: number[]): { first: string | null; last: string | null } {
-  let first: string | null = null;
-  let last: string | null = null;
+/** First date (ISO slice MM-DD) with count > 0. */
+function firstLogDate(dates: string[], dailyCounts: number[]): string | null {
   for (let i = 0; i < dates.length; i++) {
-    if ((dailyCounts[i] ?? 0) > 0) {
-      if (first == null) first = dates[i]!.slice(5);
-      last = dates[i]!.slice(5);
-    }
+    if ((dailyCounts[i] ?? 0) > 0) return dates[i]!.slice(5);
   }
-  return { first, last };
+  return null;
 }
 
 export async function generateMetadata({
@@ -52,7 +39,7 @@ export async function generateMetadata({
   if (!url) return { title: "User" };
   const data = await getSheetData(url);
   const userName = slugToName(slug, data.names);
-  return { title: userName ? `${userName} · Group stats` : "User" };
+  return { title: userName ?? "User" };
 }
 
 export default async function UserPage({
@@ -76,17 +63,20 @@ export default async function UserPage({
 
   const longest = longestStreak(user.dailyCounts);
   const current = currentStreak(user.dailyCounts);
-  const activeDays = user.dailyCounts.filter((c) => c > 0).length;
-  const restDays = user.dailyCounts.length - activeDays;
+  const isOnPersonalBest = current > 0 && current === longest;
+
+  const daysWithActivity = user.dailyCounts.filter((c) => c > 0).length;
+  const totalDays = user.dailyCounts.length;
+  const consistencyPct = totalDays > 0 ? (daysWithActivity / totalDays) * 100 : 0;
+
   const shareOfGroup = data.groupTotal > 0 ? (user.total / data.groupTotal) * 100 : 0;
   const rank = 1 + data.users.filter((u) => u.total > user.total).length;
-  const median = medianActive(user.dailyCounts);
   const { sum: best7Sum, endIdx: best7End } = best7Day(user.dailyCounts);
   const best7Label =
     user.dates.length >= 7 && best7Sum > 0
       ? `${user.dates[best7End - 6]!.slice(5)} → ${user.dates[best7End]!.slice(5)}`
       : "—";
-  const { first: firstActive, last: lastActive } = firstLastActive(user.dates, user.dailyCounts);
+  const firstLog = firstLogDate(user.dates, user.dailyCounts);
 
   // Latest day that achieved max (in case of ties)
   let bestDayDate: string | null = null;
@@ -101,98 +91,127 @@ export default async function UserPage({
 
   return (
     <div className="min-h-screen pb-24">
-      <header className="sticky top-0 z-10 border-b border-accent/20 bg-background/95 px-4 py-5 backdrop-blur sm:px-6">
+      <header className="sticky top-0 z-10 border-b border-accent/20 bg-background/95 px-4 py-4 backdrop-blur sm:px-6">
         <Link
           href="/"
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-muted hover:text-accent"
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-muted transition hover:text-accent"
         >
           ← Back to group
         </Link>
-        <div className="mt-3 flex flex-wrap items-baseline gap-x-4 gap-y-1">
-          <h1 className="text-2xl font-bold tracking-tight text-accent sm:text-3xl">
+        <div className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+          <h1 className="text-2xl font-black tracking-tight text-accent sm:text-3xl">
             {user.name}
           </h1>
-          <span className="text-sm text-muted">Personal stats</span>
+          <span className="text-sm text-muted">personal stats</span>
         </div>
       </header>
 
-      <main className="mx-auto max-w-5xl space-y-10 px-4 py-8 sm:px-6">
-        {/* Primary metrics */}
+      <main className="mx-auto max-w-5xl space-y-8 px-4 py-6 sm:px-6">
+
+        {/* Key numbers */}
         <section>
-          <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-muted">
-            Key numbers
+          <h2 className="mb-3 text-xs font-semibold uppercase tracking-widest text-muted">
+            📊 Key numbers
           </h2>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <div className="rounded-xl border border-accent/15 bg-card p-4 shadow-sm">
               <p className="text-xs font-medium text-muted">Total</p>
-              <p className="mt-1 text-2xl font-bold tabular-nums text-accent sm:text-3xl">{user.total}</p>
+              <p className="mt-1 text-3xl font-black tabular-nums text-accent">{user.total}</p>
+              <p className="mt-0.5 text-xs text-muted">deliverables</p>
             </div>
             <div className="rounded-xl border border-accent/15 bg-card p-4 shadow-sm">
-              <p className="text-xs font-medium text-muted">Best day</p>
-              <p className="mt-1 text-2xl font-bold tabular-nums text-accent sm:text-3xl">{user.maxInDay}</p>
+              <p className="text-xs font-medium text-muted">Personal Sgago Day</p>
+              <p className="mt-1 text-3xl font-black tabular-nums text-accent">{user.maxInDay}</p>
               {bestDayDate != null && (
                 <p className="mt-0.5 text-xs text-muted">{bestDayDate}</p>
               )}
+              <p className="mt-0.5 text-xs text-muted">peak output</p>
             </div>
             <div className="rounded-xl border border-accent/15 bg-card p-4 shadow-sm">
-              <p className="text-xs font-medium text-muted">Avg per day (all days)</p>
-              <p className="mt-1 text-2xl font-bold tabular-nums text-accent sm:text-3xl">{user.avgPerDay.toFixed(2)}</p>
+              <p className="text-xs font-medium text-muted">Daily throughput</p>
+              <p className="mt-1 text-3xl font-black tabular-nums text-accent">{user.avgPerDay.toFixed(2)}</p>
+              <p className="mt-0.5 text-xs text-muted">avg / day</p>
             </div>
             <div className="rounded-xl border border-accent/15 bg-card p-4 shadow-sm">
-              <p className="text-xs font-medium text-muted">Median (active days)</p>
-              <p className="mt-1 text-2xl font-bold tabular-nums text-accent sm:text-3xl">
-                {median != null ? median.toFixed(2) : "—"}
+              <p className="text-xs font-medium text-muted">Consistency</p>
+              <p className="mt-1 text-3xl font-black tabular-nums text-accent">{consistencyPct.toFixed(0)}%</p>
+              <p className="mt-0.5 text-xs text-muted">days on delivery</p>
+            </div>
+          </div>
+        </section>
+
+        {/* Sgago Streak — hero section */}
+        <section>
+          <h2 className="mb-3 text-xs font-semibold uppercase tracking-widest text-muted">
+            🔥 Sgago Streak
+          </h2>
+          {isOnPersonalBest && (
+            <div className="mb-3 rounded-lg border border-amber-400/40 bg-amber-50/80 px-4 py-2.5 text-sm font-semibold text-amber-800 dark:bg-amber-900/20 dark:text-amber-300">
+              🚀 Personal best in progress — don&apos;t break it now!
+            </div>
+          )}
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {/* Current streak */}
+            <div className="streak-card-current relative overflow-hidden rounded-2xl border border-accent/20 bg-card p-6 shadow-sm">
+              <div className="absolute right-4 top-3 text-4xl opacity-20 select-none">🔥</div>
+              <p className="text-xs font-semibold uppercase tracking-widest text-muted">Current run</p>
+              <p className="mt-2 text-7xl font-black tabular-nums leading-none text-accent sm:text-8xl">
+                {current}
+              </p>
+              <p className="mt-2 text-sm font-medium text-muted">
+                {current === 0
+                  ? "no active run — time to flush that shame"
+                  : current === 1
+                  ? "day running — keep going"
+                  : "consecutive days"}
+              </p>
+            </div>
+            {/* Personal best */}
+            <div className="streak-card-best relative overflow-hidden rounded-2xl border border-accent/20 bg-card p-6 shadow-sm">
+              <div className="absolute right-4 top-3 text-4xl opacity-20 select-none">🏆</div>
+              <p className="text-xs font-semibold uppercase tracking-widest text-muted">Personal best</p>
+              <p className="mt-2 text-7xl font-black tabular-nums leading-none text-accent sm:text-8xl">
+                {longest}
+              </p>
+              <p className="mt-2 text-sm font-medium text-muted">
+                {longest === 0 ? "no streak yet" : "days all-time record"}
               </p>
             </div>
           </div>
         </section>
 
-        {/* Streaks & activity */}
+        {/* Season highlights */}
         <section>
-          <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-muted">
-            Streaks & activity
+          <h2 className="mb-3 text-xs font-semibold uppercase tracking-widest text-muted">
+            ✨ Season highlights
           </h2>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div className="rounded-xl border border-accent/15 bg-card p-4">
-              <p className="text-xs font-medium text-muted">Longest streak</p>
-              <p className="mt-1 text-xl font-bold text-foreground">{longest} days</p>
-            </div>
-            <div className="rounded-xl border border-accent/15 bg-card p-4">
-              <p className="text-xs font-medium text-muted">Current streak</p>
-              <p className="mt-1 text-xl font-bold text-foreground">{current} days</p>
-            </div>
-            <div className="rounded-xl border border-accent/15 bg-card p-4">
-              <p className="text-xs font-medium text-muted">Days active</p>
-              <p className="mt-1 text-xl font-bold text-foreground">{activeDays}</p>
-            </div>
-            <div className="rounded-xl border border-accent/15 bg-card p-4">
-              <p className="text-xs font-medium text-muted">Avg when active</p>
-              <p className="mt-1 text-xl font-bold text-foreground">
-                {activeDays > 0 ? (user.total / activeDays).toFixed(2) : "—"}
-              </p>
-            </div>
-            <div className="rounded-xl border border-accent/15 bg-card p-4">
-              <p className="text-xs font-medium text-muted">Best 7-day window</p>
-              <p className="mt-1 text-xl font-bold text-foreground">{best7Sum}</p>
+              <p className="text-xs font-medium text-muted">Best 7-day sprint</p>
+              <p className="mt-1 text-2xl font-bold text-foreground">{best7Sum}</p>
               <p className="mt-0.5 text-xs text-muted">{best7Label}</p>
             </div>
             <div className="rounded-xl border border-accent/15 bg-card p-4">
-              <p className="text-xs font-medium text-muted">First → last activity</p>
-              <p className="mt-1 text-sm font-bold text-foreground">
-                {firstActive && lastActive ? `${firstActive} → ${lastActive}` : "—"}
-              </p>
+              <p className="text-xs font-medium text-muted">First log</p>
+              <p className="mt-1 text-2xl font-bold text-foreground">{firstLog ?? "—"}</p>
+              <p className="mt-0.5 text-xs text-muted">first delivery recorded</p>
+            </div>
+            <div className="rounded-xl border border-accent/15 bg-card p-4">
+              <p className="text-xs font-medium text-muted">Days logged</p>
+              <p className="mt-1 text-2xl font-bold text-foreground">{totalDays}</p>
+              <p className="mt-0.5 text-xs text-muted">{daysWithActivity} with output</p>
             </div>
           </div>
         </section>
 
         {/* In the group */}
         <section>
-          <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-muted">
-            In the group
+          <h2 className="mb-3 text-xs font-semibold uppercase tracking-widest text-muted">
+            👥 In the group
           </h2>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="rounded-xl border border-accent/15 bg-card p-4">
-              <p className="text-xs font-medium text-muted">Share of group total</p>
+              <p className="text-xs font-medium text-muted">Group share</p>
               <p className="mt-1 text-2xl font-bold text-accent">{shareOfGroup.toFixed(1)}%</p>
               <p className="mt-0.5 text-xs text-muted">of {data.groupTotal.toLocaleString()} total</p>
             </div>
@@ -201,14 +220,17 @@ export default async function UserPage({
               <p className="mt-1 text-2xl font-bold text-accent">
                 #{rank} of {data.users.length}
               </p>
+              <p className="mt-0.5 text-xs text-muted">
+                {rank === 1 ? "👑 top of the porcelain throne" : rank === data.users.length ? "keep flushing" : "keep pushing"}
+              </p>
             </div>
           </div>
         </section>
 
         {/* Charts */}
         <section>
-          <h2 className="mb-4 text-sm font-semibold uppercase tracking-wider text-muted">
-            Charts
+          <h2 className="mb-4 text-xs font-semibold uppercase tracking-widest text-muted">
+            📈 Charts
           </h2>
           <UserCharts data={dailyChartData} />
         </section>

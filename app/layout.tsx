@@ -13,7 +13,10 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Group stats",
+  title: {
+    default: "Sgago Sito",
+    template: "%s · Sgago Sito",
+  },
   description: "Track and compare stats with your crew",
 };
 
