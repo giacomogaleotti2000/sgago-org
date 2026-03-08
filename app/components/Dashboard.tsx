@@ -204,7 +204,6 @@ export function Dashboard({ data }: { data: SheetData }) {
   }
 
   const fdSorted = [...fd.users].sort((a, b) => b.total - a.total);
-  const barData = fdSorted.map((u) => ({ name: u.name, total: u.total }));
 
   const shareData = fdSorted.map((u) => ({
     name: u.name,
@@ -356,35 +355,54 @@ export function Dashboard({ data }: { data: SheetData }) {
         )}
 
         {/* Leaderboard */}
-        <section className="overflow-hidden rounded-2xl border-2 border-[var(--scoreboard-header-bg)] shadow-lg">
-          <div className="grid grid-cols-[1fr_auto] scoreboard-header px-4 py-3 sm:px-5">
-            <span className="text-sm sm:text-base">MEMBER</span>
-            <span className="text-sm sm:text-base">TOTAL</span>
-          </div>
-          {sorted.map((u, i) => (
+        <section className="overflow-hidden rounded-2xl border border-accent/15 bg-card shadow-sm">
+          {/* Header */}
+          <div className="flex items-center justify-between border-b border-accent/10 px-4 py-3 sm:px-5">
+            <span className="text-xs font-semibold uppercase tracking-widest text-muted">🏅 Scoreboard</span>
             <Link
-              key={u.name}
-              href={`/user/${nameToSlug(u.name)}`}
-              className="block border-t border-[var(--scoreboard-separator)]/30 transition hover:bg-accent/5"
+              href="/leaderboard"
+              className="text-xs font-semibold text-accent transition hover:opacity-70"
             >
-              <div className="scoreboard-row grid grid-cols-[1fr_auto] items-center gap-3 px-4 py-3 sm:px-5 sm:py-3.5">
-                <div className="flex min-w-0 items-center gap-2.5">
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-muted/30 text-base sm:h-10 sm:w-10">
-                    {(["🥇", "🥈", "🥉", "💩", "😤", "🥴", "😩", "💀", "🤡", "👻", "🚽", "🧻"] as const)[i] ?? "🪣"}
-                  </div>
+              See the race →
+            </Link>
+          </div>
+
+          {sorted.map((u, i) => {
+            const maxTotal = sorted[0]?.total ?? 1;
+            const pct = maxTotal > 0 ? (u.total / maxTotal) * 100 : 0;
+            const color = PIE_COLORS[i % PIE_COLORS.length]!;
+            const icon = (["🥇", "🥈", "🥉", "💩", "😤", "🥴", "😩", "💀", "🤡", "👻", "🚽", "🧻"] as const)[i] ?? "🪣";
+            return (
+              <Link
+                key={u.name}
+                href={`/user/${nameToSlug(u.name)}`}
+                className={`block px-4 py-3 transition hover:bg-accent/5 sm:px-5 sm:py-3.5 ${i > 0 ? "border-t border-accent/10" : ""}`}
+              >
+                {/* Name row */}
+                <div className="flex items-center gap-2.5">
+                  <span className="shrink-0 text-lg">{icon}</span>
                   <RankBadge rank={i + 1} />
-                  <span className="truncate font-bold text-foreground sm:text-lg">
-                    {u.name.toUpperCase()}
+                  <span className="min-w-0 flex-1 truncate font-bold text-foreground sm:text-lg">
+                    {u.name}
                   </span>
                   <StreakPill streak={currentStreak(u.dailyCounts)} />
+                  <span
+                    className="shrink-0 text-xl font-black tabular-nums sm:text-2xl"
+                    style={{ color }}
+                  >
+                    {u.total.toLocaleString()}
+                  </span>
                 </div>
-                <span className="text-xl font-black tabular-nums text-foreground sm:text-2xl">
-                  {u.total.toLocaleString()}
-                </span>
-              </div>
-              <div className="scoreboard-separator" />
-            </Link>
-          ))}
+                {/* Progress bar */}
+                <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-accent/10">
+                  <div
+                    className="h-full rounded-full transition-all duration-500"
+                    style={{ width: `${pct}%`, backgroundColor: color }}
+                  />
+                </div>
+              </Link>
+            );
+          })}
         </section>
 
         {/* Trend period filter */}
@@ -410,8 +428,8 @@ export function Dashboard({ data }: { data: SheetData }) {
         {/* Group daily trend — area chart */}
         {groupDaily.length > 0 && (
           <section>
-            <h2 className="mb-1 text-base font-bold text-foreground">📅 Daily group activity</h2>
-            <p className="mb-3 text-xs text-muted">Daily Sgago activity</p>
+            <h2 className="mb-1 text-base font-bold text-foreground">Daily group activity</h2>
+            <p className="mb-3 text-xs text-muted">Daily Sgago Activity.</p>
             <div className="h-52 rounded-2xl border border-accent/15 bg-card p-3 sm:h-64">
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={groupDaily} margin={{ top: 5, right: 8, left: -20, bottom: 5 }}>
@@ -447,7 +465,7 @@ export function Dashboard({ data }: { data: SheetData }) {
         {/* Sgago Stock */}
         {sgagoStock.length > 0 && (
           <section>
-            <h2 className="mb-1 text-base font-bold text-foreground">📈 Sgago Stock</h2>
+            <h2 className="mb-1 text-base font-bold text-foreground">Sgago Stock</h2>
             <p className="mb-3 text-xs text-muted">
             The sgago stock is the daily derivative of the group total shits number. When the value is high or low, it mirrors an high volatility that reflects an intrisic inability to deliver shits consistently. Is this bad? Up to you to decide.
             </p>
@@ -495,7 +513,7 @@ export function Dashboard({ data }: { data: SheetData }) {
         <div className="grid gap-8 lg:grid-cols-2">
           {shareData.length > 0 && (
             <section>
-              <h2 className="mb-1 text-base font-bold text-foreground">🥧 Share of total</h2>
+              <h2 className="mb-1 text-base font-bold text-foreground">Share of Total</h2>
               <p className="mb-3 text-xs text-muted">each member's contribution to the group</p>
               <div className="rounded-2xl border border-accent/15 bg-card p-3" style={{ height: shareBarHeight }}>
                 <ResponsiveContainer width="100%" height="100%">
@@ -550,7 +568,7 @@ export function Dashboard({ data }: { data: SheetData }) {
 
           {dowData.some((d) => d.count > 0) && (
             <section>
-              <h2 className="mb-1 text-base font-bold text-foreground">📆 By day of week</h2>
+              <h2 className="mb-1 text-base font-bold text-foreground">By Day of Week</h2>
               <p className="mb-3 text-xs text-muted">
                 <span style={{ color: "var(--scoreboard-separator)" }}>■</span> peak day {"  "}
                 <span className="text-muted">■</span> worst day
@@ -589,43 +607,11 @@ export function Dashboard({ data }: { data: SheetData }) {
           )}
         </div>
 
-        {/* Totals by member */}
-        {barData.length > 0 && (
-          <section>
-            <h2 className="mb-1 text-base font-bold text-foreground">👤 Totals by member</h2>
-            <p className="mb-3 text-xs text-muted">lifetime deliverables per person</p>
-            <div className="h-52 rounded-2xl border border-accent/15 bg-card p-3 sm:h-64">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={barData} layout="vertical" margin={{ top: 5, right: 20, left: 60, bottom: 5 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" horizontal={false} />
-                  <XAxis type="number" tick={{ fontSize: 10 }} stroke="var(--muted)" tickLine={false} axisLine={false} />
-                  <YAxis
-                    type="category"
-                    dataKey="name"
-                    width={56}
-                    tick={{ fontSize: 10 }}
-                    stroke="var(--muted)"
-                    tickLine={false}
-                    axisLine={false}
-                  />
-                  <Tooltip contentStyle={tooltipStyle} />
-                  <Bar dataKey="total" fill="var(--chart-fill)" radius={[0, 5, 5, 0]} name="Total" maxBarSize={28}>
-                    <LabelList
-                      dataKey="total"
-                      position="right"
-                      style={{ fill: "var(--foreground)", fontSize: 11, fontWeight: 600 }}
-                    />
-                  </Bar>
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          </section>
-        )}
 
         {/* Member profiles + compare selection */}
         <section>
           <div className="mb-3 flex items-center justify-between gap-2">
-            <h2 className="text-base font-bold text-foreground">🗃️ Member profiles</h2>
+            <h2 className="text-base font-bold text-foreground">Member Profiles</h2>
             <span className="text-xs text-muted">tap + to compare</span>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
