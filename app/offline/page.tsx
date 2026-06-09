@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 export default function OfflinePage() {
   return (
     <div className="flex min-h-screen flex-col items-center justify-center gap-6 px-6 text-center">
@@ -8,12 +10,12 @@ export default function OfflinePage() {
           No signal detected. Even the throne has its quiet moments.
         </p>
       </div>
-      <a
+      <Link
         href="/"
         className="rounded-xl bg-accent px-5 py-2.5 text-sm font-bold text-white transition hover:opacity-90"
       >
         Try again
-      </a>
+      </Link>
     </div>
   );
 }

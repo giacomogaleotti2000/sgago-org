@@ -15,8 +15,35 @@ export interface UserStats {
   maxInDay: number;
 }
 
-/** Parsed sheet: names in row 0 (B–N), data rows from Jan 1 2026. */
+export interface MemberColumnRange {
+  /** First member column in A1 notation, inclusive. */
+  start: string;
+  /** Last member column in A1 notation, inclusive. */
+  end: string;
+}
+
+export interface SheetSeasonOption {
+  year: string;
+  label: string;
+}
+
+export interface SheetSeasonConfig extends SheetSeasonOption {
+  /** Full Google Sheets edit URL for the tab to read. */
+  url: string;
+  /** First data row date as YYYY-MM-DD. */
+  startDate: string;
+  /** Header/data columns that contain members for this specific sheet. */
+  memberColumns: MemberColumnRange;
+}
+
+/** Parsed sheet: names in row 0, data rows from startDate. */
 export interface SheetData {
+  /** Selected season/year key. */
+  year: string;
+  /** Human-readable selected season label. */
+  label: string;
+  /** Member columns used for this sheet. */
+  memberColumns: MemberColumnRange;
   /** Names from first row, columns B to N. */
   names: string[];
   /** Start date (first data row) as YYYY-MM-DD. */

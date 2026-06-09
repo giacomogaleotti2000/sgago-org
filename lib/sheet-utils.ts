@@ -1,6 +1,11 @@
-import type { SheetData, UserStats } from "./types";
+import type { MemberColumnRange, SheetData, SheetSeasonConfig, UserStats } from "./types";
 
-const JAN_1_2026 = new Date("2026-01-01");
+const DEFAULT_PARSE_OPTIONS = {
+  year: "2026",
+  label: "2026",
+  startDate: "2026-01-01",
+  memberColumns: { start: "B", end: "N" },
+} satisfies Omit<SheetSeasonConfig, "url">;
 
 function parseCSVWithSeparator(text: string, separator: string): string[][] {
   const rows: string[][] = [];
@@ -74,19 +79,45 @@ export function getSheetExportUrl(editUrl: string): string {
   return `https://docs.google.com/spreadsheets/d/${docId}/export?format=csv&gid=${gid}`;
 }
 
-function dateForRowIndex(rowIndex: number): string {
-  const d = new Date(JAN_1_2026);
+function dateForRowIndex(rowIndex: number, startDate: string): string {
+  const d = new Date(startDate);
   d.setDate(d.getDate() + rowIndex);
   return d.toISOString().slice(0, 10);
 }
 
-// Only use columns B through N (indices 1–13). Column A and anything after N are ignored.
-const COL_B_INDEX = 1;
-const COL_N_INDEX = 13;
-const RANGE_LENGTH = COL_N_INDEX - COL_B_INDEX + 1; // 13 columns
+function columnNameToIndex(columnName: string): number {
+  const normalized = columnName.trim().toUpperCase();
+  if (!/^[A-Z]+$/.test(normalized)) {
+    throw new Error(`Invalid sheet column "${columnName}". Use A1 column letters like B or N.`);
+  }
+  let index = 0;
+  for (const char of normalized) {
+    index = index * 26 + (char.charCodeAt(0) - 64);
+  }
+  return index - 1;
+}
+
+function getColumnRange(range: MemberColumnRange): { startIndex: number; length: number } {
+  const startIndex = columnNameToIndex(range.start);
+  const endIndex = columnNameToIndex(range.end);
+  if (endIndex < startIndex) {
+    throw new Error(
+      `Invalid member column range ${range.start}:${range.end}. End must be after start.`
+    );
+  }
+  return { startIndex, length: endIndex - startIndex + 1 };
+}
+
+type ParseSheetOptions = Omit<SheetSeasonConfig, "url">;
 
 /** Parse raw CSV rows into SheetData and compute UserStats. */
-export function parseSheetToData(csvText: string): SheetData {
+export function parseSheetToData(
+  csvText: string,
+  options: ParseSheetOptions = DEFAULT_PARSE_OPTIONS,
+): SheetData {
+  const { year, label, startDate, memberColumns } = options;
+  const { startIndex, length } = getColumnRange(memberColumns);
+
   // Strip BOM and detect HTML (e.g. Google login page when sheet is private)
   const trimmed = csvText.replace(/^\uFEFF/, "").trim();
   const lower = trimmed.toLowerCase();
@@ -99,18 +130,21 @@ export function parseSheetToData(csvText: string): SheetData {
   const rows = parseCSV(trimmed);
   if (rows.length === 0)
     return {
+      year,
+      label,
+      memberColumns,
       names: [],
-      startDate: "2026-01-01",
+      startDate,
       rows: [],
       users: [],
       groupTotal: 0,
       dates: [],
     };
 
-  // Row 1: only columns B–N (indices 1–13) are names; column A and beyond N are ignored
+  // Row 1: configured member columns contain names; other columns are ignored.
   const header = rows[0];
-  const headerCells = Array.from({ length: RANGE_LENGTH }, (_, i) =>
-    (header[COL_B_INDEX + i] ?? "").trim()
+  const headerCells = Array.from({ length }, (_, i) =>
+    (header[startIndex + i] ?? "").trim()
   );
 
   const dataRows = rows.slice(1);
@@ -119,19 +153,19 @@ export function parseSheetToData(csvText: string): SheetData {
 
   for (let r = 0; r < dataRows.length; r++) {
     const row = dataRows[r];
-    const values = Array.from({ length: RANGE_LENGTH }, (_, i) => {
-      const s = row[COL_B_INDEX + i] ?? "";
+    const values = Array.from({ length }, (_, i) => {
+      const s = row[startIndex + i] ?? "";
       const n = parseFloat(String(s).replace(/,/g, "").trim());
       return Number.isFinite(n) ? n : 0;
     });
     rowsAsNumbers.push(values);
-    dates.push(dateForRowIndex(r));
+    dates.push(dateForRowIndex(r, startDate));
   }
 
   // Build one user per non-empty name, keeping column index so values match the right person
   const users: UserStats[] = [];
   const names: string[] = [];
-  for (let colIndex = 0; colIndex < RANGE_LENGTH; colIndex++) {
+  for (let colIndex = 0; colIndex < length; colIndex++) {
     const name = headerCells[colIndex];
     if (!name) continue;
     names.push(name);
@@ -160,8 +194,11 @@ export function parseSheetToData(csvText: string): SheetData {
   const groupTotal = users.reduce((s, u) => s + u.total, 0);
 
   return {
+    year,
+    label,
+    memberColumns,
     names,
-    startDate: "2026-01-01",
+    startDate,
     rows: rowsAsNumbers,
     users,
     groupTotal,
@@ -170,10 +207,29 @@ export function parseSheetToData(csvText: string): SheetData {
 }
 
 /** Fetch sheet from URL and return parsed data (for server or API). */
-export async function getSheetData(url: string): Promise<SheetData> {
+export async function getSheetData(season: SheetSeasonConfig): Promise<SheetData>;
+export async function getSheetData(
+  url: string,
+  options?: Partial<ParseSheetOptions>,
+): Promise<SheetData>;
+export async function getSheetData(
+  seasonOrUrl: SheetSeasonConfig | string,
+  options: Partial<ParseSheetOptions> = {},
+): Promise<SheetData> {
+  const url = typeof seasonOrUrl === "string" ? seasonOrUrl : seasonOrUrl.url;
+  const parseOptions =
+    typeof seasonOrUrl === "string"
+      ? { ...DEFAULT_PARSE_OPTIONS, ...options }
+      : {
+          year: seasonOrUrl.year,
+          label: seasonOrUrl.label,
+          startDate: seasonOrUrl.startDate,
+          memberColumns: seasonOrUrl.memberColumns,
+        };
+
   const exportUrl = getSheetExportUrl(url);
   const r = await fetch(exportUrl, { cache: "no-store" });
   if (!r.ok) throw new Error(`Sheet fetch failed: ${r.status}`);
   const text = await r.text();
-  return parseSheetToData(text);
+  return parseSheetToData(text, parseOptions);
 }

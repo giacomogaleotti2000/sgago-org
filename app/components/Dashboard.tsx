@@ -19,10 +19,11 @@ import {
   LineChart,
   Line,
 } from "recharts";
-import type { SheetData } from "@/lib/types";
+import type { SheetData, SheetSeasonOption } from "@/lib/types";
 import { nameToSlug } from "@/lib/slug";
 import { currentStreak } from "@/lib/streaks";
 import { AutoRefresh } from "./AutoRefresh";
+import { YearSelector } from "./YearSelector";
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
@@ -106,6 +107,10 @@ function fmtMonth(yyyymm: string): string {
 
 type Preset = "7d" | "30d" | "all";
 
+function hrefForYear(path: string, year: string): string {
+  return `${path}?year=${encodeURIComponent(year)}`;
+}
+
 function filterSheetData(data: SheetData, preset: Preset): SheetData {
   if (preset === "all") return data;
   const daysBack = preset === "7d" ? 7 : 30;
@@ -123,7 +128,13 @@ function filterSheetData(data: SheetData, preset: Preset): SheetData {
   return { ...data, dates: filteredDates, users: filteredUsers, groupTotal };
 }
 
-export function Dashboard({ data }: { data: SheetData }) {
+export function Dashboard({
+  data,
+  seasons,
+}: {
+  data: SheetData;
+  seasons: SheetSeasonOption[];
+}) {
   const router = useRouter();
   const [preset, setPreset] = useState<Preset>("all");
   const [compareSet, setCompareSet] = useState<Set<string>>(new Set());
@@ -226,6 +237,14 @@ export function Dashboard({ data }: { data: SheetData }) {
     0,
   );
 
+  const groupOutputHistogramMap = new Map<number, number>();
+  for (const d of groupDaily) {
+    groupOutputHistogramMap.set(d.total, (groupOutputHistogramMap.get(d.total) ?? 0) + 1);
+  }
+  const groupOutputHistogram = Array.from(groupOutputHistogramMap.entries())
+    .map(([value, days]) => ({ value, days }))
+    .sort((a, b) => a.value - b.value);
+
   // Sgago Week: best 7-day sliding window — latest if ties (use >= to prefer the most recent)
   let best7DaySum = 0;
   let best7DayEndIdx = 0;
@@ -269,12 +288,15 @@ export function Dashboard({ data }: { data: SheetData }) {
               <AutoRefresh />
             </div>
           </div>
-          <Link
-            href="/leaderboard"
-            className="shrink-0 rounded-xl border border-accent/20 bg-card px-3 py-2 text-sm font-semibold text-accent transition hover:bg-accent/10"
-          >
-            🏆 Race
-          </Link>
+          <div className="flex shrink-0 items-center gap-2">
+            <YearSelector seasons={seasons} selectedYear={data.year} />
+            <Link
+              href={hrefForYear("/leaderboard", data.year)}
+              className="rounded-xl border border-accent/20 bg-card px-3 py-2 text-sm font-semibold text-accent transition hover:bg-accent/10"
+            >
+              🏆 Race
+            </Link>
+          </div>
         </div>
       </header>
 
@@ -360,7 +382,7 @@ export function Dashboard({ data }: { data: SheetData }) {
           <div className="flex items-center justify-between border-b border-accent/10 px-4 py-3 sm:px-5">
             <span className="text-xs font-semibold uppercase tracking-widest text-muted">🏅 Scoreboard</span>
             <Link
-              href="/leaderboard"
+              href={hrefForYear("/leaderboard", data.year)}
               className="text-xs font-semibold text-accent transition hover:opacity-70"
             >
               See the race →
@@ -375,7 +397,7 @@ export function Dashboard({ data }: { data: SheetData }) {
             return (
               <Link
                 key={u.name}
-                href={`/user/${nameToSlug(u.name)}`}
+                href={hrefForYear(`/user/${nameToSlug(u.name)}`, data.year)}
                 className={`block px-4 py-3 transition hover:bg-accent/5 sm:px-5 sm:py-3.5 ${i > 0 ? "border-t border-accent/10" : ""}`}
               >
                 {/* Name row */}
@@ -514,7 +536,7 @@ export function Dashboard({ data }: { data: SheetData }) {
           {shareData.length > 0 && (
             <section>
               <h2 className="mb-1 text-base font-bold text-foreground">Share of Total</h2>
-              <p className="mb-3 text-xs text-muted">each member's contribution to the group</p>
+              <p className="mb-3 text-xs text-muted">each member&apos;s contribution to the group</p>
               <div className="rounded-2xl border border-accent/15 bg-card p-3" style={{ height: shareBarHeight }}>
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart
@@ -607,6 +629,54 @@ export function Dashboard({ data }: { data: SheetData }) {
           )}
         </div>
 
+        {groupOutputHistogram.length > 1 && (
+          <section>
+            <h2 className="mb-1 text-base font-bold text-foreground">Output Distribution</h2>
+            <p className="mb-3 text-xs text-muted">
+              distribution of total group poops per day
+            </p>
+            <div className="h-56 rounded-2xl border border-accent/15 bg-card p-3 sm:h-72">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart
+                  data={groupOutputHistogram}
+                  margin={{ top: 18, right: 8, left: -20, bottom: 5 }}
+                  barCategoryGap="15%"
+                >
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" vertical={false} />
+                  <XAxis
+                    dataKey="value"
+                    tick={{ fontSize: 10 }}
+                    stroke="var(--muted)"
+                    tickLine={false}
+                    axisLine={false}
+                    interval="preserveStartEnd"
+                    label={{ value: "daily group total", position: "insideBottom", offset: -2, style: { fontSize: 10, fill: "var(--muted)" } }}
+                  />
+                  <YAxis
+                    tick={{ fontSize: 10 }}
+                    stroke="var(--muted)"
+                    allowDecimals={false}
+                    tickLine={false}
+                    axisLine={false}
+                  />
+                  <Tooltip
+                    contentStyle={tooltipStyle}
+                    formatter={(value: number | undefined) => [value ?? 0, "days"]}
+                    labelFormatter={(label: unknown) => `Group total: ${String(label ?? "")}`}
+                  />
+                  <Bar dataKey="days" fill="var(--chart-fill)" radius={[5, 5, 0, 0]} maxBarSize={36}>
+                    <LabelList
+                      dataKey="days"
+                      position="top"
+                      style={{ fill: "var(--foreground)", fontSize: 10, fontWeight: 700 }}
+                    />
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </section>
+        )}
+
 
         {/* Member profiles + compare selection */}
         <section>
@@ -639,7 +709,7 @@ export function Dashboard({ data }: { data: SheetData }) {
               return (
                 <div key={u.name} className="relative">
                   <Link
-                    href={`/user/${nameToSlug(u.name)}`}
+                    href={hrefForYear(`/user/${nameToSlug(u.name)}`, data.year)}
                     className={`card-hover block rounded-2xl border bg-card p-4 pr-12 transition ${
                       inCompare ? "border-accent/50 ring-1 ring-accent/30" : "border-accent/15"
                     }`}
@@ -699,7 +769,8 @@ export function Dashboard({ data }: { data: SheetData }) {
             <button
               onClick={() => {
                 const slugs = [...compareSet].map(nameToSlug).join(",");
-                router.push(`/compare?members=${slugs}`);
+                const params = new URLSearchParams({ year: data.year, members: slugs });
+                router.push(`/compare?${params.toString()}`);
               }}
               className="rounded-xl bg-accent px-4 py-1.5 text-sm font-bold text-white transition hover:opacity-90"
             >

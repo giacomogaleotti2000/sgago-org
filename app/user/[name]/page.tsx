@@ -2,9 +2,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { getSheetData } from "@/lib/sheet-utils";
+import { getSheetSeason, getSheetSeasonOptions } from "@/lib/sheet-config";
 import { slugToName } from "@/lib/slug";
 import { longestStreak, currentStreak } from "@/lib/streaks";
 import { UserCharts } from "@/app/components/UserCharts";
+import { YearSelector } from "@/app/components/YearSelector";
 
 /** Best 7-day sliding window sum and end index. */
 function best7Day(dailyCounts: number[]): { sum: number; endIdx: number } {
@@ -31,32 +33,39 @@ function firstLogDate(dates: string[], dailyCounts: number[]): string | null {
 
 export async function generateMetadata({
   params,
+  searchParams,
 }: {
   params: Promise<{ name: string }>;
+  searchParams: Promise<{ year?: string }>;
 }): Promise<Metadata> {
   const { name: slug } = await params;
-  const url = process.env.GOOGLE_SHEET_URL;
-  if (!url) return { title: "User" };
-  const data = await getSheetData(url);
+  const { year } = await searchParams;
+  const season = getSheetSeason(year);
+  if (!season) return { title: "User" };
+  const data = await getSheetData(season);
   const userName = slugToName(slug, data.names);
   return { title: userName ?? "User" };
 }
 
 export default async function UserPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ name: string }>;
+  searchParams: Promise<{ year?: string }>;
 }) {
   const { name: slug } = await params;
-  const url = process.env.GOOGLE_SHEET_URL;
-  if (!url) notFound();
-  const data = await getSheetData(url);
+  const { year } = await searchParams;
+  const season = getSheetSeason(year);
+  if (!season) notFound();
+  const data = await getSheetData(season);
   const userName = slugToName(slug, data.names);
   if (!userName) notFound();
   const user = data.users.find((u) => u.name === userName)!;
 
   const dailyChartData = user.dates.map((d, i) => ({
     date: d.slice(5),
+    fullDate: d,
     daily: user.dailyCounts[i] ?? 0,
     cumulative: user.cumulativeByDay[i] ?? 0,
   }));
@@ -92,12 +101,15 @@ export default async function UserPage({
   return (
     <div className="min-h-screen pb-24">
       <header className="sticky top-0 z-10 border-b border-accent/20 bg-background/95 px-4 py-4 backdrop-blur sm:px-6">
-        <Link
-          href="/"
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-muted transition hover:text-accent"
-        >
-          ← Back to group
-        </Link>
+        <div className="flex items-center justify-between gap-3">
+          <Link
+            href={`/?year=${encodeURIComponent(data.year)}`}
+            className="inline-flex items-center gap-1.5 text-sm font-medium text-muted transition hover:text-accent"
+          >
+            ← Back to group
+          </Link>
+          <YearSelector seasons={getSheetSeasonOptions()} selectedYear={data.year} />
+        </div>
         <div className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1">
           <h1 className="text-2xl font-black tracking-tight text-accent sm:text-3xl">
             {user.name}

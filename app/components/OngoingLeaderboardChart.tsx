@@ -13,7 +13,8 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import type { SheetData } from "@/lib/types";
+import type { SheetData, SheetSeasonOption } from "@/lib/types";
+import { YearSelector } from "./YearSelector";
 
 const RACE_COLORS = [
   "#c9a227",
@@ -37,7 +38,13 @@ const tooltipStyle = {
   borderRadius: 8,
 };
 
-export function OngoingLeaderboardChart({ data }: { data: SheetData }) {
+export function OngoingLeaderboardChart({
+  data,
+  seasons,
+}: {
+  data: SheetData;
+  seasons: SheetSeasonOption[];
+}) {
   const sorted = [...data.users].sort((a, b) => b.total - a.total);
   const names = sorted.map((u) => u.name);
 
@@ -108,12 +115,15 @@ export function OngoingLeaderboardChart({ data }: { data: SheetData }) {
   return (
     <div className="min-h-screen pb-24">
       <header className="sticky top-0 z-10 border-b border-accent/20 bg-background/95 px-4 py-5 backdrop-blur sm:px-6">
-        <Link
-          href="/"
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-muted hover:text-accent"
-        >
-          ← Back to group
-        </Link>
+        <div className="flex items-center justify-between gap-3">
+          <Link
+            href={`/?year=${encodeURIComponent(data.year)}`}
+            className="inline-flex items-center gap-1.5 text-sm font-medium text-muted hover:text-accent"
+          >
+            ← Back to group
+          </Link>
+          <YearSelector seasons={seasons} selectedYear={data.year} />
+        </div>
         <h1 className="mt-3 text-2xl font-bold tracking-tight text-accent sm:text-3xl">
           🏆 The Great Shit Race
         </h1>

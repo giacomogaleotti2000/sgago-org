@@ -15,9 +15,10 @@ import {
   CartesianGrid,
   Legend,
 } from "recharts";
-import type { SheetData, UserStats } from "@/lib/types";
+import type { SheetData, SheetSeasonOption, UserStats } from "@/lib/types";
 import { nameToSlug } from "@/lib/slug";
 import { longestStreak, currentStreak } from "@/lib/streaks";
+import { YearSelector } from "./YearSelector";
 
 const COLORS = [
   "#c9a227",
@@ -52,9 +53,11 @@ function StatCard({ label, value, sub }: { label: string; value: string | number
 export function CompareView({
   data,
   initialSlugs,
+  seasons,
 }: {
   data: SheetData;
   initialSlugs: string[];
+  seasons: SheetSeasonOption[];
 }) {
   const router = useRouter();
   const [selectedSlugs, setSelectedSlugs] = useState<string[]>(
@@ -64,8 +67,9 @@ export function CompareView({
   function toggleMember(slug: string) {
     setSelectedSlugs((prev) => {
       const next = prev.includes(slug) ? prev.filter((s) => s !== slug) : [...prev, slug];
-      const params = next.length ? `?members=${next.join(",")}` : "";
-      router.replace(`/compare${params}`, { scroll: false });
+      const params = new URLSearchParams({ year: data.year });
+      if (next.length) params.set("members", next.join(","));
+      router.replace(`/compare?${params.toString()}`, { scroll: false });
       return next;
     });
   }
@@ -90,9 +94,12 @@ export function CompareView({
   return (
     <div className="min-h-screen pb-32">
       <header className="sticky top-0 z-10 border-b border-accent/20 bg-background/95 px-4 py-4 backdrop-blur sm:px-6">
-        <Link href="/" className="inline-flex items-center gap-1.5 text-sm font-medium text-muted transition hover:text-accent">
-          ← Back to group
-        </Link>
+        <div className="flex items-center justify-between gap-3">
+          <Link href={`/?year=${encodeURIComponent(data.year)}`} className="inline-flex items-center gap-1.5 text-sm font-medium text-muted transition hover:text-accent">
+            ← Back to group
+          </Link>
+          <YearSelector seasons={seasons} selectedYear={data.year} />
+        </div>
         <div className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1">
           <h1 className="text-2xl font-black tracking-tight text-accent">Compare</h1>
           {selectedUsers.length > 0 && (
@@ -170,7 +177,7 @@ export function CompareView({
                             style={{ backgroundColor: COLORS[idx % COLORS.length] }}
                           />
                           <Link
-                            href={`/user/${nameToSlug(u.name)}`}
+                            href={`/user/${nameToSlug(u.name)}?year=${encodeURIComponent(data.year)}`}
                             className="font-black text-foreground hover:text-accent transition truncate"
                           >
                             {u.name}

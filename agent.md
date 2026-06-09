@@ -26,7 +26,8 @@ The tone is deliberately light-hearted and playful — scoreboard style, "Sgago 
 
 ```
 Google Sheet (public CSV)
-  └── lib/sheet-utils.ts  →  getSheetData(url): SheetData
+  └── lib/sheet-config.ts →  selected year config
+  └── lib/sheet-utils.ts  →  getSheetData(season): SheetData
         ├── app/page.tsx                 (home)
         ├── app/user/[name]/page.tsx     (user detail)
         ├── app/leaderboard/page.tsx     (race chart)
@@ -52,8 +53,11 @@ interface UserStats {
 }
 
 interface SheetData {
+  year: string;
+  label: string;
+  memberColumns: MemberColumnRange;
   names: string[];
-  startDate: string;          // always "2026-01-01" (hardcoded)
+  startDate: string;          // configured per year
   rows: number[][];
   users: UserStats[];
   groupTotal: number;
@@ -75,6 +79,8 @@ interface SheetData {
 | `/api/sheet` | API route | `GET` → `SheetData` JSON |
 | `/manifest.webmanifest` | Generated | PWA manifest (from `app/manifest.ts`) |
 
+Most routes accept `?year=YYYY`; omitted or unknown years resolve to the latest configured sheet.
+
 ---
 
 ## Component map
@@ -87,6 +93,7 @@ interface SheetData {
 | `app/components/UserCharts.tsx` | Per-user chart suite (4 charts) |
 | `app/components/OngoingLeaderboardChart.tsx` | Race area chart with click-drag zoom |
 | `app/components/CompareView.tsx` | Multi-member comparison — selector, stats grid, cumulative race, daily bar |
+| `app/components/YearSelector.tsx` | Year dropdown that preserves existing query params |
 | `app/components/AutoRefresh.tsx` | 60s silent `router.refresh()` + live indicator |
 | `app/components/PwaRegistration.tsx` | Registers `/sw.js` service worker on mount |
 
@@ -94,7 +101,8 @@ interface SheetData {
 
 | File | Exports |
 |---|---|
-| `lib/sheet-utils.ts` | `getSheetData(url)`, `getSheetExportUrl(editUrl)`, `parseSheetToData(csv)` |
+| `lib/sheet-config.ts` | `SHEET_SEASONS`, `getSheetSeason()`, `getSheetSeasonOptions()` |
+| `lib/sheet-utils.ts` | `getSheetData(season)`, `getSheetExportUrl(editUrl)`, `parseSheetToData(csv, options)` |
 | `lib/types.ts` | `SheetData`, `UserStats` |
 | `lib/slug.ts` | `nameToSlug(name)`, `slugToName(slug, names)` |
 | `lib/streaks.ts` | `longestStreak(dailyCounts)`, `currentStreak(dailyCounts)` |
@@ -146,12 +154,12 @@ The Dashboard is a "use client" component that receives the full `SheetData` fro
 ```
       A     B        C        D      …
 R1  [skip] Name1    Name2    Name3
-R2  [skip] 3        1        0        ← 2026-01-01, cumulative
-R3  [skip] 5        1        2        ← 2026-01-02, cumulative
+R2  [skip] 3        1        0        ← configured startDate, cumulative
+R3  [skip] 5        1        2        ← next day, cumulative
 …
 ```
 
-- Only columns B–N (indices 1–13) are read
+- Member columns are configured per year in `lib/sheet-config.ts` (`memberColumns: { start, end }`)
 - Row 1 = headers; row 2+ = data
 - Values are **cumulative** (running totals); daily counts are computed as `row[i] - row[i-1]`
 - Parsing handles BOM, HTML error pages (private sheet), comma and semicolon CSV separators
@@ -164,5 +172,5 @@ R3  [skip] 5        1        2        ← 2026-01-02, cumulative
 - **New chart:** import from `recharts`, follow existing `tooltipStyle` + axis pattern (no tickLine, no axisLine)
 - **New page:** server component in `app/[route]/page.tsx`, call `getSheetData`, pass to client component
 - **New user stat:** compute in `app/user/[name]/page.tsx`, pass as prop or compute in `UserCharts`
-- **Date assumption:** `startDate = "2026-01-01"` is hardcoded in `parseSheetToData`. If the dataset spans multiple years, `UserCharts.tsx` uses `"2026-" + data[i].date` for weekday computation — this would need fixing
+- **Year config:** add old/new seasons in `lib/sheet-config.ts`; include the URL, `startDate`, and the member column range for that sheet
 - **TypeScript:** always run `npx tsc --noEmit` before committing; the project is strict

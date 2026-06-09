@@ -1,18 +1,20 @@
 import { getSheetData } from "@/lib/sheet-utils";
+import { getSheetSeason } from "@/lib/sheet-config";
 import { NextResponse } from "next/server";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
-  const url = process.env.GOOGLE_SHEET_URL;
-  if (!url) {
+export async function GET(request: Request) {
+  const { searchParams } = new URL(request.url);
+  const season = getSheetSeason(searchParams.get("year"));
+  if (!season) {
     return NextResponse.json(
-      { error: "GOOGLE_SHEET_URL is not set" },
+      { error: "No sheet is configured" },
       { status: 500 }
     );
   }
   try {
-    const data = await getSheetData(url);
+    const data = await getSheetData(season);
     return NextResponse.json(data);
   } catch (e) {
     return NextResponse.json(

@@ -16,7 +16,14 @@ import {
   LabelList,
 } from "recharts";
 
-export type DailyChartPoint = { date: string; daily: number; cumulative: number };
+export type DailyChartPoint = {
+  /** Display label, usually MM-DD. */
+  date: string;
+  /** Full ISO date used for calendar calculations. */
+  fullDate: string;
+  daily: number;
+  cumulative: number;
+};
 
 const tooltipStyle = {
   backgroundColor: "var(--card)",
@@ -63,7 +70,7 @@ export function UserCharts({ data }: { data: DailyChartPoint[] }) {
   const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
   const dowCounts = [0, 0, 0, 0, 0, 0, 0];
   for (let i = 0; i < data.length; i++) {
-    const d = new Date("2026-" + data[i]!.date);
+    const d = new Date(data[i]!.fullDate);
     const dow = (d.getDay() + 6) % 7;
     dowCounts[dow] += data[i]!.daily;
   }

@@ -44,11 +44,37 @@ cd sgago
 npm install
 ```
 
-### 2. Configure the Google Sheet
+### 2. Configure Google Sheets
 
-The app reads data from a Google Sheet via its public CSV export URL.
+The app reads data from one or more Google Sheets via public CSV export URLs. The latest configured year is shown by default, and users can switch year from the webapp dropdown.
 
-**Sheet structure (only columns B–N are used):**
+Add sheets in [`lib/sheet-config.ts`](lib/sheet-config.ts):
+
+```ts
+export const SHEET_SEASONS = {
+  "2026": {
+    label: "2026",
+    url: process.env.GOOGLE_SHEET_URL ?? "",
+    startDate: "2026-01-01",
+    memberColumns: { start: "B", end: "N" },
+  },
+  "2025": {
+    label: "2025",
+    url: "https://docs.google.com/spreadsheets/d/YOUR_DOC_ID/edit?gid=YOUR_TAB_ID#gid=YOUR_TAB_ID",
+    startDate: "2025-01-01",
+    memberColumns: { start: "B", end: "M" },
+  },
+};
+```
+
+- The object key (`"2026"`, `"2025"`) is the value used by `?year=` and the year dropdown.
+- `url` is the full edit URL of the specific tab containing that year's data.
+- `startDate` is the date represented by the first data row (row 2).
+- `memberColumns` is the inclusive range where that sheet stores member names in row 1 and cumulative counts from row 2 onward. This can change by year as members change.
+
+The default `2026` entry keeps supporting `GOOGLE_SHEET_URL`, so existing deployments do not need to change immediately.
+
+**Sheet structure (member columns are configured per year):**
 
 | | A | B | C | D | … |
 |---|---|---|---|---|---|
@@ -56,9 +82,9 @@ The app reads data from a Google Sheet via its public CSV export URL.
 | Row 2 | _(ignored)_ | 3 | 1 | 0 | … |
 | Row 3 | _(ignored)_ | 5 | 1 | 2 | … |
 
-- **Row 1, columns B–N:** member names (up to 13)
+- **Row 1, configured member columns:** member names
 - **Row 2+:** cumulative counts per day per member (not daily diffs — running totals)
-- Row 2 = 2026-01-01, row 3 = 2026-01-02, and so on
+- Row 2 = that year's `startDate`, row 3 = next day, and so on
 
 **Make the sheet public:**
 > Google Sheets → Share → General access → **Anyone with the link** → Viewer
@@ -73,7 +99,7 @@ cp .env.example .env   # or create manually
 GOOGLE_SHEET_URL=https://docs.google.com/spreadsheets/d/YOUR_DOC_ID/edit?gid=YOUR_TAB_ID#gid=YOUR_TAB_ID
 ```
 
-Use the full edit URL of the specific tab containing the data.
+Use this for the current/default sheet, or paste URLs directly into `lib/sheet-config.ts` for older years.
 
 ### 3. Run locally
 
@@ -95,6 +121,8 @@ Open [http://localhost:3000](http://localhost:3000).
 | `/compare?members=slug1,slug2` | Head-to-head comparison for any combination of members |
 | `/offline` | Shown by the service worker when the user is offline |
 | `/api/sheet` | Returns full `SheetData` as JSON |
+
+Most routes also accept `?year=YYYY`, for example `/leaderboard?year=2025` or `/api/sheet?year=2025`. If omitted, the latest configured year is used.
 
 Member names are URL-encoded as slugs: lowercase, spaces → `-`, special chars stripped.
 
@@ -134,6 +162,7 @@ app/
   page.tsx                  — home page (server)
 
 lib/
+  sheet-config.ts           — list of years, sheet URLs, start dates, member columns
   sheet-utils.ts            — Google Sheet fetching & CSV parsing
   slug.ts                   — URL slug helpers
   streaks.ts                — streak computation
@@ -162,8 +191,9 @@ The app works on any Node.js host that supports Next.js (Railway, Fly.io, etc.).
 
 ## Development notes
 
-- **Adding new members:** add their name to row 1 (columns B–N) of the sheet — the app picks it up on the next request
-- **Date range:** the first data row is treated as 2026-01-01. This is hardcoded in `lib/sheet-utils.ts`
+- **Adding new members:** add their name to row 1 inside that year's configured `memberColumns` range — the app picks it up on the next request
+- **Adding previous years:** add an entry in `lib/sheet-config.ts`; set its sheet `url`, `startDate`, and `memberColumns`
+- **Date range:** the first data row is controlled by each year's `startDate` in `lib/sheet-config.ts`
 - **Charts:** all built with Recharts; tooltip style is controlled via `tooltipStyle` in each component
 - **Styling:** CSS variables in `globals.css`, consumed via `@theme inline` for Tailwind
 - **TypeScript:** strict mode; run `npx tsc --noEmit` to check
