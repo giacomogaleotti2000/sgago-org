@@ -1,4 +1,4 @@
-const CACHE = "sgago-v1";
+const CACHE = "sgago-v2";
 
 // Assets worth caching for offline shell
 const PRECACHE = ["/", "/leaderboard", "/offline"];

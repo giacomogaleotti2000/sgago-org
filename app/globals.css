@@ -57,6 +57,14 @@ body {
   font-family: var(--font-sans), system-ui, sans-serif;
 }
 
+@media (max-width: 639px) {
+  header.sticky > div > div:last-child {
+    flex-direction: column-reverse;
+    align-items: flex-end;
+    gap: 0.375rem;
+  }
+}
+
 /* Playful focus for cards */
 .card-hover {
   transition: transform 0.15s ease, box-shadow 0.15s ease;
